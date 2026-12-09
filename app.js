@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "2.10.1";
+const APP_VERSION = "2.11.0";
 const CFG = window.APP_CONFIG || { platform: "ios", storageKey: "garazs-naplo-v1", vaultDb: "garazs-iratok" };
 const ANDROID = CFG.platform === "android";
 const KEY = CFG.storageKey;
@@ -653,6 +653,31 @@ function yearCosts(c, year) {
   const driven = kms.length > 1 ? Math.max(...kms) - Math.min(...kms) : 0;
   return { by, total, driven, covered };
 }
+// havi bontás egy évre: kategóriánként (vagy "all" = minden kiadás); ugyanaz a számítás, mint a yearCosts-ban
+function monthCosts(c, year, cat) {
+  const sum = Array(12).fill(0), cnt = Array(12).fill(0), cov = Array(12).fill(0);
+  const add = (date, k, v) => { if (!date.startsWith(year) || !(cat === "all" || cat === k) || !v) return; const m = +date.slice(5, 7) - 1; sum[m] += v; cnt[m]++; };
+  c.fuel.forEach(f => { if (f.covered) { if (f.date.startsWith(year) && (cat === "all" || cat === "fuel")) cov[+f.date.slice(5, 7) - 1] += Number(f.cost || 0); } else add(f.date, "fuel", Number(f.cost || 0)); });
+  c.log.forEach(e => add(e.date, "service", Number(e.cost || 0)));
+  c.costs.forEach(x => add(x.date, x.cat in COST_CATS ? x.cat : "other", Number(x.amount || 0)));
+  return { sum, cnt, cov };
+}
+const DF_MONTHNAME = new Intl.DateTimeFormat("hu-HU", { month: "long" });
+function monthSheet(c, cat) {
+  const year = costYear, { sum, cnt, cov } = monthCosts(c, year, cat);
+  const now = today(), cur = String(now.getFullYear()) === year;
+  const months = cur ? now.getMonth() + 1 : 12;   // az idei évből csak az eddigi hónapok
+  const total = sum.reduce((a, b) => a + b, 0), covered = cov.reduce((a, b) => a + b, 0);
+  const max = Math.max(1, ...sum);
+  const title = cat === "all" ? "Minden kiadás" : COST_CATS[cat];
+  const name = m => { const t = DF_MONTHNAME.format(new Date(+year, m, 1)); return t[0].toUpperCase() + t.slice(1); };
+  const rows = Array.from({ length: months }, (_, m) => `<div class="lrow crow">
+      <span class="lt"><span class="t">${name(m)}</span>${sum[m] ? `<span class="ctrack" role="presentation"><i style="width:${Math.max(2, sum[m] / max * 100)}%"></i></span>` : ""}</span>
+      <span class="ld num${sum[m] ? "" : " none"}">${sum[m] ? `${nfmt(Math.round(sum[m] * 100) / 100)} lej` : "–"}${cnt[m] ? `<small>${cnt[m]} tétel</small>` : ""}</span></div>`).join("");
+  sheet(`<h2>${title} · ${year}</h2>
+    <p class="hint num">Összesen ${fmtMoney(Math.round(total * 100) / 100)}, havi átlag ${fmtMoney(Math.round(total / months))}${cur ? " (az eddigi hónapokra)" : ""}.${covered ? ` Céges kártyával fedezve: ${fmtMoney(Math.round(covered * 100) / 100)}, ez nincs benne.` : ""}</p>
+    <div class="rows" role="list" aria-label="${title} havonta, ${year}">${rows}</div>`, null);
+}
 function costYears(c) {
   const ys = new Set([String(today().getFullYear())]);
   [...c.fuel, ...c.log].forEach(e => ys.add(e.date.slice(0, 4)));
@@ -669,12 +694,12 @@ function renderCosts(c) {
   let h = `<section class="section">`;
   if (years.length > 1) h += `<div class="segbar years" style="grid-template-columns:repeat(${years.length},1fr)" role="tablist">${years.map(yr =>
     `<button role="tab" aria-pressed="${yr === costYear}" data-year="${yr}">${yr}</button>`).join("")}</div>`;
-  h += `<div class="costhead"><span class="big num">${fmtMoney(y.total)}</span>
-    <span class="hint num">${costYear}-ban${y.driven > 500 && y.total ? `, kb. ${nfmt(y.total / y.driven, { maximumFractionDigits: 2 })} lej/km` : ""}.${y.covered ? ` Céges kártyával fedezve: ${fmtMoney(y.covered)}, ez nincs benne.` : ""}</span></div>`;
-  h += rows.length ? `<div class="rows" role="table" aria-label="Költségek kategóriánként, ${costYear}">${rows.map(([k, val]) => `<div class="lrow crow" role="row">
+  h += `<button class="costhead" data-cmonth="all" aria-label="Havi bontás, minden kiadás"><span class="big num">${fmtMoney(y.total)}</span>
+    <span class="hint num">${costYear}-ban${y.driven > 500 && y.total ? `, kb. ${nfmt(y.total / y.driven, { maximumFractionDigits: 2 })} lej/km` : ""}.${y.covered ? ` Céges kártyával fedezve: ${fmtMoney(y.covered)}, ez nincs benne.` : ""}</span>${y.total ? `<span class="link">Havi bontás ›</span>` : ""}</button>`;
+  h += rows.length ? `<div class="rows" aria-label="Költségek kategóriánként, ${costYear}; koppints a havi bontásért">${rows.map(([k, val]) => `<button class="lrow crow" data-cmonth="${k}">
       ${rowIcon(COST_ICONS[k] || "receipt")}
-      <span class="lt" role="cell"><span class="t">${COST_CATS[k]}</span><span class="ctrack" role="presentation"><i style="width:${Math.max(2, val / max * 100)}%"></i></span></span>
-      <span class="ld num" role="cell">${nfmt(val)} lej<small>${Math.round(val / y.total * 100)}%</small></span></div>`).join("")}</div>`
+      <span class="lt"><span class="t">${COST_CATS[k]}</span><span class="ctrack" role="presentation"><i style="width:${Math.max(2, val / max * 100)}%"></i></span></span>
+      <span class="ld num">${nfmt(val)} lej<small>${Math.round(val / y.total * 100)}%</small></span>${CHEV}</button>`).join("")}</div>`
     : `<div class="rows"><div class="empty">${costYear}-ban még nincs rögzített kiadás.</div></div>`;
   h += `</section>`;
   const manual = c.costs.filter(x => x.date.startsWith(costYear)).sort((a, b) => b.date.localeCompare(a.date));
@@ -1395,6 +1420,7 @@ document.addEventListener("click", e => {
   if (b.dataset.fuel) { fuelForm(c, c.fuel.find(x => x.id === b.dataset.fuel)); return; }
   if (b.dataset.cost) { costForm(c, c.costs.find(x => x.id === b.dataset.cost)); return; }
   if (b.dataset.year) { costYear = b.dataset.year; render(); return; }
+  if (b.dataset.cmonth && c) { monthSheet(c, b.dataset.cmonth); return; }
   if (b.dataset.entry) { logForm(c, c.log.find(x => x.id === b.dataset.entry)); return; }
   if (b.dataset.themeSet) { S.settings.theme = b.dataset.themeSet; applyTheme(); save(); render(); return; }
   if (b.dataset.caredit) { carForm(S.cars.find(x => x.id === b.dataset.caredit)); return; }

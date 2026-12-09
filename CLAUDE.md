@@ -22,6 +22,7 @@ Platformfüggő viselkedés az `ANDROID` (app.js) és `AND` (vault.js) kapcsoló
 - Lejáratok: RCA, rovinieta, ITP, gépjárműadó. CASCO, elsősegélycsomag, tűzoltó készülék NINCS.
 - Személyes lejáratok (jogosítvány, személyi, útlevél) AUTÓNKÉNT külön (`c.pdocs`, `c.pnotes`), mint a többi adat. (2.1-ben a régi közös adatok az első autóhoz kerültek.)
 - Karbantartás: olajcsere és vezérműszíj, km vagy idő (amelyik előbb jön). Áttekintésen csak akkor látszik, ha esedékes.
+- Költségek havi bontása (2.11.0): a Költségek nézetben a kategória sorokra (`data-cmonth`) és a nagy éves összegre („Havi bontás ›”, `all`) koppintva ablak (`monthSheet`) a kiválasztott év hónapjaival: összeg, csík, tételszám, fölötte összesen és havi átlag (az idei évnél csak az eltelt hónapokra). A számítás (`monthCosts`) ugyanaz, mint a `yearCosts`: a céges kártyás tankolás nincs benne, külön kiírja.
 - Tankolás: nincs „tele tank” pipa; a fogyasztás becslés (összes liter / megtett km). „Fedezve” = céges kártya, nem számít a saját költségbe.
 - ITP megújítás a mai naptól számol, a többi a régi lejárattól.
 - Hónapok hozzáadása (2.7.2): mindig az `addMonths()`-szal, soha nem közvetlenül `setMonth()`-tal. Hónap végén a cél hónap utolsó napjánál áll meg (jan. 31. + 1 hónap = febr. 28.). A korábban elmentett lejáratokat nem javítjuk utólag.

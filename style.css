@@ -201,7 +201,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .cons{flex:none;text-align:right;font-weight:800;font-size:22px;line-height:1}
 .cons small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
 .years{display:flex;gap:8px;flex-wrap:wrap}
-.costhead{display:grid;gap:2px}
+.costhead{display:grid;gap:2px;width:100%;border:0;background:none;padding:0;color:inherit;text-align:left}   /* koppintásra havi bontás (2.11) */
+.costhead .link{margin-top:4px}
 .costhead .big{font-size:36px;font-weight:700}
 .bars{padding:6px 14px}
 .bar{display:grid;grid-template-columns:92px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
